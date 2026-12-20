@@ -14,6 +14,14 @@ Configure a [LundProxy](https://www.lundproxy.com/) proxy once and use it with *
 
 ## Get started
 
+Install the [v0.1.0 release](https://github.com/lundproxy/python-sdk/releases/tag/v0.1.0) directly from GitHub:
+
+```sh
+python -m pip install https://github.com/lundproxy/python-sdk/releases/download/v0.1.0/lundproxy-0.1.0-py3-none-any.whl
+```
+
+Once the release appears on [PyPI](https://pypi.org/project/lundproxy/), you can also install by package name:
+
 ```sh
 pip install lundproxy
 ```
