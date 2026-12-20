@@ -73,3 +73,40 @@ jobs:
           name: python-distributions
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  verify:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-distributions
+          path: dist/
+      - name: Install from public PyPI and verify the released wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/verify"
+          source "$RUNNER_TEMP/verify/bin/activate"
+          # The simple index may take a few seconds to show a new release.
+          for delay in 0 5 10 20 30; do
+            sleep "$delay"
+            python -m pip --isolated install --index-url https://pypi.org/simple --no-cache-dir \
+              --only-binary=:all: --no-deps --force-reinstall --report report.json lundproxy || continue
+            version=$(python -I -c 'from importlib.metadata import version; print(version("lundproxy"))')
+            if [[ "v$version" == "$GITHUB_REF_NAME" ]]; then break; fi
+          done
+          test "v$version" = "$GITHUB_REF_NAME"
+          python -I - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          wheel, = Path("dist").glob("*.whl")
+          info = json.loads(Path("report.json").read_text())["install"][0]["download_info"]
+          assert info["archive_info"]["hashes"]["sha256"] == hashlib.sha256(wheel.read_bytes()).hexdigest()
+          PY
+          python -m pip check
+          python -I -m unittest discover -s tests -v
